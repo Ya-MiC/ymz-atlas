@@ -35,10 +35,16 @@ jobs:
         run: cargo test --manifest-path src-tauri/atlas-license/Cargo.toml
 
   windows-release:
+    # 只在推送 main 或手動觸發時發佈；PR 不得上傳 Release 資產
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     needs: [frontend, license-rust]
     steps:
       - uses: actions/checkout@v4
+      - name: Refuse to release a build nobody can activate
+        shell: bash
+        run: |
+          node -e "const k=require('./src/license-keyring.json');const a=k.keys.filter(x=>x.status==='active');if(!a.length){console.error('src/license-keyring.json 沒有 active 公鑰：先依 docs/KEY-ROTATION.md 產生密鑰並加入公鑰，再發佈');process.exit(1)}console.log('active kids:',a.map(x=>x.kid).join(','))"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

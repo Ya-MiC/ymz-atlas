@@ -21,7 +21,7 @@
 3. 你在本機簽發（私鑰從倉庫外檔案讀，不經命令列參數）：
    ```powershell
    $env:ATLAS_LICENSE_KID = "2026-12-a"
-   $env:ATLAS_LICENSE_SIGNING_KEY_FILE = "D:\secure\atlas-2026-12-a.key"
+   $env:ATLAS_LICENSE_SIGNING_KEY_FILE = "D:\secure\atlas-2026-12-a.pem"
    node scripts/gen-license.mjs <Transaction ID>
    ```
 4. 把輸出的 `ATLAS2.…` 授權碼回覆給買家
@@ -30,4 +30,4 @@
 
 ## 自動簽發（以後）
 
-付款通知（支付寶異步通知或 PayPal Webhook）→ Cloudflare Worker 驗證通知簽名 → 用 Worker secret `ATLAS_LICENSE_SIGNING_KEY` 簽發授權碼。API 憑證與簽名私鑰都只放 Worker secrets，**千萬別**放進 GitHub。
+付款通知（支付寶異步通知或 PayPal Webhook）→ Cloudflare Worker 驗證通知簽名 → 用 Worker secret `LICENSE_ED25519_PRIVATE_KEY`（ymz-atlas 專用鑰匙，不與 Bead Atlas 共用）簽發授權碼。API 憑證與簽名私鑰都只放 Worker secrets，**千萬別**放進 GitHub。

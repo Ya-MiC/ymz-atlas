@@ -4,7 +4,7 @@
  *
  * 用法（PowerShell）：
  *   $env:ATLAS_LICENSE_KID = "2026-12-a"
- *   $env:ATLAS_LICENSE_SIGNING_KEY_FILE = "D:\secure\atlas-2026-12-a.key"   # 或設 ATLAS_LICENSE_SIGNING_KEY
+ *   $env:ATLAS_LICENSE_SIGNING_KEY_FILE = "D:\secure\atlas-2026-12-a.pem"   # 或設 ATLAS_LICENSE_SIGNING_KEY
  *   node scripts/gen-license.mjs <訂單號>
  *
  * - 私鑰只從環境變數或倉庫以外的檔案讀取，不接受命令列參數（避免進 shell 歷史），也絕不輸出。
@@ -46,6 +46,7 @@ const kid = process.env.ATLAS_LICENSE_KID || die("請設定 ATLAS_LICENSE_KID");
 const keyring = JSON.parse(readFileSync(resolve(repoRoot, "src/license-keyring.json"), "utf8"));
 const entry = keyring.keys.find((k) => k.kid === kid);
 if (!entry) die(`公鑰環中沒有 kid=${kid}，請先把公鑰加進 src/license-keyring.json 並發版`);
+if (kid.startsWith("sandbox-")) die("sandbox- kid 不得用於正式簽發");
 if (entry.status !== "active") die(`kid=${kid} 狀態為 ${entry.status}，不可再用於簽發`);
 if ((keyring.revokedKids || []).includes(kid)) die(`kid=${kid} 已在撤銷清單中`);
 
@@ -54,7 +55,7 @@ let pub;
 try {
   pub = await publicKeyFromPrivate(pkcs8);
 } catch {
-  die("私鑰無法解析（需要 Ed25519 PKCS#8 的 base64url）");
+  die("私鑰無法解析（需要 Ed25519 PKCS#8 PEM 或 base64url）");
 }
 if (pub !== entry.publicKey) die(`私鑰與公鑰環中 kid=${kid} 的公鑰不匹配`);
 

@@ -15,6 +15,8 @@ use std::fmt;
 pub const TOKEN_PREFIX: &str = "ATLAS2.";
 pub const PRODUCT: &str = "ymz-atlas";
 pub const KEYRING_SCHEMA: &str = "ymz.atlas.license-keyring/1";
+/// 沙箱簽發的 kid 前綴（與 ymzz-bead-atlas PR-D 的 Worker 約定一致）；沙箱授權碼在正式版一律無效
+pub const SANDBOX_KID_PREFIX: &str = "sandbox-";
 
 /// 隨應用發佈的公鑰環（只含公鑰）。
 pub const EMBEDDED_KEYRING_JSON: &str = include_str!("../../../src/license-keyring.json");
@@ -53,6 +55,9 @@ pub struct Claims {
     pub lid: String,
     pub ord: String,
     pub iat: u64,
+    /// 只出現在沙箱簽發的授權碼：`"sandbox"`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +69,7 @@ pub enum LicenseError {
     UnknownKid(String),
     RevokedKid(String),
     RevokedLicense,
+    SandboxLicense,
     WrongProduct,
     UnsupportedVersion,
     BadSignature,
@@ -82,6 +88,7 @@ impl fmt::Display for LicenseError {
             LicenseError::UnknownKid(k) => write!(f, "授權碼的簽名鑰匙（{k}）不在本版本的公鑰環中，請更新軟體"),
             LicenseError::RevokedKid(k) => write!(f, "授權碼的簽名鑰匙（{k}）已被撤銷，請申請重簽"),
             LicenseError::RevokedLicense => write!(f, "此授權碼已被撤銷"),
+            LicenseError::SandboxLicense => write!(f, "這是沙箱測試授權碼，正式版不接受"),
             LicenseError::WrongProduct => write!(f, "此授權碼不屬於星圖 Atlas"),
             LicenseError::UnsupportedVersion => write!(f, "授權碼版本不受支援，請更新軟體"),
             LicenseError::BadSignature => write!(f, "授權碼簽名無效"),
@@ -179,6 +186,9 @@ pub fn verify(keyring: &Keyring, token: &str) -> Result<Claims, LicenseError> {
     }
     if keyring.revoked_license_ids.iter().any(|l| l == &claims.lid) {
         return Err(LicenseError::RevokedLicense);
+    }
+    if claims.env.as_deref() == Some("sandbox") || claims.kid.starts_with(SANDBOX_KID_PREFIX) {
+        return Err(LicenseError::SandboxLicense);
     }
     Ok(claims)
 }
@@ -311,6 +321,34 @@ mod tests {
         let a = ephemeral();
         let kr = keyring(vec![("ka", &a, "active")]);
         let c = r#"{"v":1,"kid":"ka","prod":"other","lid":"L1","ord":"X","iat":1}"#;
+        assert_eq!(verify(&kr, &sign(&a, c)), Err(LicenseError::WrongProduct));
+    }
+
+    #[test]
+    fn sandbox_tokens_rejected() {
+        let a = ephemeral();
+        let kr = keyring(vec![("sandbox-2026-12-a", &a, "active"), ("ka", &a, "active")]);
+        assert_eq!(
+            verify(&kr, &sign(&a, &claims("sandbox-2026-12-a", "L1"))),
+            Err(LicenseError::SandboxLicense)
+        );
+        let c = r#"{"v":1,"kid":"ka","prod":"ymz-atlas","lid":"L2","ord":"X","iat":1,"env":"sandbox"}"#;
+        assert_eq!(verify(&kr, &sign(&a, c)), Err(LicenseError::SandboxLicense));
+    }
+
+    #[test]
+    fn bead_prefix_and_product_rejected() {
+        // PR-D（ymzz-bead-atlas）同一信封但前綴 BEAD1. / prod ymzz-bead-atlas，不得在 Atlas 通過
+        let a = ephemeral();
+        let kr = keyring(vec![("ka", &a, "active")]);
+        let c = r#"{"v":1,"kid":"ka","prod":"ymzz-bead-atlas","lid":"L1","ord":"X","iat":1}"#;
+        let p = URL_SAFE_NO_PAD.encode(c.as_bytes());
+        let msg = format!("BEAD1.{p}");
+        let sig = a.sign(msg.as_bytes());
+        let bead = format!("{msg}.{}", URL_SAFE_NO_PAD.encode(sig.to_bytes()));
+        assert!(matches!(verify(&kr, &bead), Err(LicenseError::Malformed(_))));
+        let swapped = format!("ATLAS2.{p}.{}", URL_SAFE_NO_PAD.encode(sig.to_bytes()));
+        assert_eq!(verify(&kr, &swapped), Err(LicenseError::BadSignature));
         assert_eq!(verify(&kr, &sign(&a, c)), Err(LicenseError::WrongProduct));
     }
 

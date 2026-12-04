@@ -17,7 +17,7 @@ const LEGACY_SHA256 = "ad5d6bbf0238943dd269b6df76d1a0568bd3f18688db58b852fc9930e
 const LEGACY_LEN = 40;
 const PRIVATE_PATTERNS = [
   /MC4CAQAwBQYDK2VwBCIEI[A-Za-z0-9+/_-]{20,}/, // Ed25519 PKCS#8 (base64/base64url)
-  /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----/,
+  /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----\s*[A-Za-z0-9+/]{40,}/, // 帶內容的 PEM 私鑰
 ];
 
 function trackedFiles() {

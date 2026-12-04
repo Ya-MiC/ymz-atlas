@@ -97,6 +97,35 @@ test("格式錯誤與空公鑰環", async () => {
   await rejects(verifyLicense(keyring([]), token), "no-keys");
 });
 
+test("沙箱授權碼在正式版被拒；正式簽發不得用 sandbox- kid", async () => {
+  const a = await fresh();
+  const kr = keyring([["sandbox-2026-12-a", a.publicKey], ["k1", a.publicKey]]);
+  const sb = await issueLicense(a.key, { kid: "sandbox-2026-12-a", order: "ORDERSBX01", sandbox: true });
+  assert.equal(sb.claims.env, "sandbox");
+  await rejects(verifyLicense(kr, sb.token), "sandbox-license");
+  await assert.rejects(issueLicense(a.key, { kid: "sandbox-2026-12-a", order: "ORDERSBX02" }));
+  await assert.rejects(issueLicense(a.key, { kid: "k1", order: "ORDERSBX03", sandbox: true }));
+});
+
+test("與 PR-D BEAD1. 同信封：PEM 私鑰可用；BEAD1. 前綴或 prod 在 Atlas 驗不過", async () => {
+  const kp = await generateKeyPair();
+  assert.match(kp.privateKeyPem, /^-----BEGIN PRIVATE KEY-----\n/);
+  const keyPem = await importSigningKey(kp.privateKeyPem);
+  const keyEscaped = await importSigningKey(kp.privateKeyPem.replace(/\n/g, "\\n")); // Worker secret 常見的 \n 字面值
+  const kr = keyring([["k1", kp.publicKey]]);
+  assert.ok(await verifyLicense(kr, (await issueLicense(keyPem, { kid: "k1", order: "ORDERPEM01" })).token));
+  assert.ok(await verifyLicense(kr, (await issueLicense(keyEscaped, { kid: "k1", order: "ORDERPEM02" })).token));
+  // 依 PR-D docs/LICENSE-FORMAT.md 的信封，手工做一張 BEAD1. 授權碼
+  const enc = new TextEncoder();
+  const claims = { v: 1, kid: "k1", prod: "ymzz-bead-atlas", lid: "L1", ord: "ORDERBEAD1", iat: 1 };
+  const p = b64url(enc.encode(JSON.stringify(claims)));
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, keyPem, enc.encode(`BEAD1.${p}`)));
+  await rejects(verifyLicense(kr, `BEAD1.${p}.${b64url(sig)}`), "malformed");
+  await rejects(verifyLicense(kr, `ATLAS2.${p}.${b64url(sig)}`), "bad-signature");
+  const sig2 = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, keyPem, enc.encode(`ATLAS2.${p}`)));
+  await rejects(verifyLicense(kr, `ATLAS2.${p}.${b64url(sig2)}`), "wrong-product");
+});
+
 test("內嵌公鑰環只含公鑰，且舊對稱方案 kid 已撤銷", () => {
   const raw = readFileSync(join(root, "src/license-keyring.json"), "utf8");
   const kr = JSON.parse(raw);

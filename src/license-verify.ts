@@ -10,6 +10,8 @@
 export const TOKEN_PREFIX = "ATLAS2.";
 export const PRODUCT = "ymz-atlas";
 export const KEYRING_SCHEMA = "ymz.atlas.license-keyring/1";
+/** 沙箱簽發的 kid 前綴（與 ymzz-bead-atlas PR-D Worker 一致）；沙箱授權碼在正式版無效 */
+export const SANDBOX_KID_PREFIX = "sandbox-";
 
 export type KeyEntry = {
   kid: string;
@@ -34,6 +36,8 @@ export type Claims = {
   lid: string;
   ord: string;
   iat: number;
+  /** 只出現在沙箱簽發的授權碼 */
+  env?: "sandbox";
 };
 
 export type LicenseErrorCode =
@@ -43,6 +47,7 @@ export type LicenseErrorCode =
   | "unknown-kid"
   | "revoked-kid"
   | "revoked-license"
+  | "sandbox-license"
   | "wrong-product"
   | "unsupported-version"
   | "bad-signature"
@@ -141,6 +146,9 @@ export async function verifyLicense(keyring: Keyring, tokenRaw: string): Promise
   if (claims.prod !== PRODUCT) throw new LicenseError("wrong-product", "此授權碼不屬於星圖 Atlas");
   if ((keyring.revokedLicenseIds || []).includes(claims.lid)) {
     throw new LicenseError("revoked-license", "此授權碼已被撤銷");
+  }
+  if (claims.env === "sandbox" || claims.kid.startsWith(SANDBOX_KID_PREFIX)) {
+    throw new LicenseError("sandbox-license", "這是沙箱測試授權碼，正式版不接受");
   }
   return claims;
 }

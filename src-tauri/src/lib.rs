@@ -82,19 +82,16 @@ fn rescan(state: State<'_, AppState>) -> Result<Snapshot, String> {
 #[tauri::command]
 fn license_status() -> serde_json::Value {
     match license::load_license() {
-        Some(r) => serde_json::json!({ "licensed": true, "record": r }),
-        None => serde_json::json!({ "licensed": false }),
+        Ok(Some(r)) => serde_json::json!({ "licensed": true, "record": r }),
+        Ok(None) => serde_json::json!({ "licensed": false }),
+        Err(notice) => serde_json::json!({ "licensed": false, "notice": notice }),
     }
 }
 
+/// 只接受 Ed25519 授權碼（ATLAS2.…）。客戶端不再能「算出」授權碼。
 #[tauri::command]
-fn license_preview_code(txn: String) -> Result<String, String> {
-    license::code_from_txn(&txn)
-}
-
-#[tauri::command]
-fn license_activate(txn: String, code: Option<String>) -> Result<LicenseRecord, String> {
-    license::activate(&txn, code.as_deref())
+fn license_activate(token: String) -> Result<LicenseRecord, String> {
+    license::activate(&token)
 }
 
 fn startup_scan(app: AppHandle) {
@@ -129,7 +126,6 @@ pub fn run() {
             get_status,
             rescan,
             license_status,
-            license_preview_code,
             license_activate
         ])
         .setup(|app| {

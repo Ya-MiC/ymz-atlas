@@ -1,0 +1,7 @@
+{
+  "schema": "ymz.atlas.license-keyring/1",
+  "product": "ymz-atlas",
+  "keys": [],
+  "revokedKids": ["legacy-sha256-v1"],
+  "revokedLicenseIds": []
+}

@@ -27,3 +27,15 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# 授權簽名私鑰與本機秘密：永不入庫（見 docs/KEY-ROTATION.md）
+*.key
+*.pem
+*.p8
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler
+src-tauri/atlas-license/target
+src-tauri/atlas-license/Cargo.lock

@@ -21,10 +21,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --config.dangerouslyAllowAllBuilds=true
       - run: pnpm exec vite build
+      - name: License unit tests (Node + Node→Rust cross check)
+        run: pnpm test
+      - name: No legacy key / private keys in repo or dist
+        run: pnpm check:secrets
+
+  license-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: atlas-license unit tests
+        run: cargo test --manifest-path src-tauri/atlas-license/Cargo.toml
 
   windows-release:
     runs-on: windows-latest
-    needs: frontend
+    needs: [frontend, license-rust]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -45,9 +57,9 @@ jobs:
           releaseBody: |
             ## 下載後怎麼用
             1. 安裝本頁 Assets 裡的 Windows 安裝包（.msi / .exe）
-            2. PayPal 付 $0.99（cao417090217@gmail.com）
-            3. 用 Transaction ID 在 https://ya-mic.github.io/ymz-atlas/redeem.html 生成兌換碼
-            4. 打開軟體貼上訂單號啟用
+            2. PayPal 付 $0.99（cao417090217@gmail.com），把 Transaction ID 寄給作者
+            3. 收到 ATLAS2. 開頭的授權碼後，打開軟體貼上啟用
+            舊版 ATLAS- 兌換碼已全部作廢，說明見 https://ya-mic.github.io/ymz-atlas/redeem.html
 
             含：星雲圖 · 樹圖 · 等高線
           releaseDraft: false

@@ -1,0 +1,17 @@
+{
+  "schema": "ymz.atlas.license-keyring/1",
+  "product": "ymz-atlas",
+  "keys": [
+    {
+      "kid": "2026-12-a",
+      "alg": "Ed25519",
+      "publicKey": "XpTvKLRBUxgG_MD3yzm80MD3_Pknj6-extRSHlfFqSk",
+      "status": "active",
+      "addedAt": "2026-12-04"
+    }
+  ],
+  "revokedKids": [
+    "legacy-sha256-v1"
+  ],
+  "revokedLicenseIds": []
+}

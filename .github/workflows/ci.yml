@@ -21,12 +21,30 @@ jobs:
           cache: pnpm
       - run: pnpm install --config.dangerouslyAllowAllBuilds=true
       - run: pnpm exec vite build
+      - name: License unit tests (Node + Node→Rust cross check)
+        run: pnpm test
+      - name: No legacy key / private keys in repo or dist
+        run: pnpm check:secrets
 
-  windows-release:
-    runs-on: windows-latest
-    needs: frontend
+  license-rust:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: atlas-license unit tests
+        run: cargo test --manifest-path src-tauri/atlas-license/Cargo.toml
+
+  windows-release:
+    # 只在推送 main 或手動觸發時發佈；PR 不得上傳 Release 資產
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    needs: [frontend, license-rust]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuse to release a build nobody can activate
+        shell: bash
+        run: |
+          node -e "const k=require('./src/license-keyring.json');const a=k.keys.filter(x=>x.status==='active');if(!a.length){console.error('src/license-keyring.json 沒有 active 公鑰：先依 docs/KEY-ROTATION.md 產生密鑰並加入公鑰，再發佈');process.exit(1)}console.log('active kids:',a.map(x=>x.kid).join(','))"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -45,9 +63,9 @@ jobs:
           releaseBody: |
             ## 下載後怎麼用
             1. 安裝本頁 Assets 裡的 Windows 安裝包（.msi / .exe）
-            2. PayPal 付 $0.99（cao417090217@gmail.com）
-            3. 用 Transaction ID 在 https://ya-mic.github.io/ymz-atlas/redeem.html 生成兌換碼
-            4. 打開軟體貼上訂單號啟用
+            2. PayPal 付 $0.99（cao417090217@gmail.com），把 Transaction ID 寄給作者
+            3. 收到 ATLAS2. 開頭的授權碼後，打開軟體貼上啟用
+            舊版 ATLAS- 兌換碼已全部作廢，說明見 https://ya-mic.github.io/ymz-atlas/redeem.html
 
             含：星雲圖 · 樹圖 · 等高線
           releaseDraft: false

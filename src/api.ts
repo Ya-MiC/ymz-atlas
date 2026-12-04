@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { activateLocal, loadLocalLicense, type LicenseRecord } from "./license";
+import { activateLocal, loadLocalLicense, type LicenseRecord, type LicenseStatus } from "./license";
 
 export type Totals = {
   dirs: number;
@@ -154,25 +154,15 @@ export async function apiSaveVault(vault: Vault): Promise<Vault> {
   return invoke<Vault>("save_vault_cmd", { vault });
 }
 
-export async function apiLicenseStatus(): Promise<{ licensed: boolean; record?: LicenseRecord }> {
-  if (!isTauri()) {
-    const r = loadLocalLicense();
-    return r ? { licensed: true, record: r } : { licensed: false };
-  }
-  return invoke("license_status");
+export async function apiLicenseStatus(): Promise<LicenseStatus> {
+  if (!isTauri()) return loadLocalLicense();
+  return invoke<LicenseStatus>("license_status");
 }
 
-export async function apiLicenseActivate(txn: string, code?: string): Promise<LicenseRecord> {
-  if (!isTauri()) return activateLocal(txn, code);
-  return invoke<LicenseRecord>("license_activate", { txn, code: code || null });
-}
-
-export async function apiLicensePreview(txn: string): Promise<string> {
-  if (!isTauri()) {
-    const { codeFromTxn } = await import("./license");
-    return codeFromTxn(txn);
-  }
-  return invoke<string>("license_preview_code", { txn });
+/** 啟用 Ed25519 授權碼（ATLAS2.…）。舊版 ATLAS- 兌換碼一律拒絕。 */
+export async function apiLicenseActivate(token: string): Promise<LicenseRecord> {
+  if (!isTauri()) return activateLocal(token);
+  return invoke<LicenseRecord>("license_activate", { token });
 }
 
 export function fmtSize(b: number) {
